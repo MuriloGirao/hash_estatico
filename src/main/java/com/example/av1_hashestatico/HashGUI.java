@@ -49,7 +49,7 @@ public class HashGUI extends JFrame {
                 int tamanhoPagina = Integer.parseInt(campoTamanhoPagina.getText());
 
                 // Ajuste o caminho local do arquivo (ex: dentro do projeto)
-                String caminhoArquivo = "/home/levy/Documentos/trabalho_av1/words.txt";
+                String caminhoArquivo = "C:\\Arquivos\\Downloads\\words.txt";
 
                 List<String> palavras = CarregadorDados.carregarPalavras(caminhoArquivo);
                 paginas = CarregadorDados.dividirEmPaginas(palavras, tamanhoPagina);
@@ -85,8 +85,8 @@ public class HashGUI extends JFrame {
             double tempoIndiceSegundos = (fim - inicio) / 1_000_000_000.0; // converte ns para s
 
             int totalPaginas = paginas.size();
-            int colisoes = indice.getBucket().getColisoes();
-            int overflows = indice.getBucket().getOverflows();
+            int colisoes = indice.getColisoes();
+            int overflows = indice.getOverflows();
 
             int percColisoes =  (colisoes / totalPaginas)/100;
             int percOverflows = (overflows / totalPaginas)/100;
@@ -108,7 +108,7 @@ public class HashGUI extends JFrame {
             String chave = campoChave.getText();
 
             long inicio = System.nanoTime();
-            String resultadoScan = indice.buscarComTableScan(chave);
+            String resultadoScan = indice.buscarComTableScan(chave, paginas);
             long fim = System.nanoTime();
             long tempoScanSegundos = (fim - inicio);
 

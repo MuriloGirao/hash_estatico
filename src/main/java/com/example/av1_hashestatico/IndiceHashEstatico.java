@@ -4,46 +4,76 @@ import java.util.List;
 
 class IndiceHashEstatico {
     private FuncaoHash hash;
-    private Bucket bucket;
-    private List<Pagina> paginas;
-
+    private Bucket[] diretorio;  // tabela hash: cada posição aponta para um bucket
+    private int capacidadeBucket;
     private int acessosDisco; // estatística
+
+    private int colisoes;
+    private int overflows;
 
     public IndiceHashEstatico(int qtdBuckets, int capacidadeBucket, List<Pagina> paginas) {
         this.hash = new FuncaoHash(qtdBuckets);
-        this.bucket = new Bucket(capacidadeBucket,qtdBuckets);
-        this.paginas = paginas;
-        construirIndice();
+        this.diretorio = new Bucket[qtdBuckets];
+        this.capacidadeBucket = capacidadeBucket;
+
+        for (int i = 0; i < qtdBuckets; i++) {
+            diretorio[i] = new Bucket(capacidadeBucket);
+        }
+
+        construirIndice(paginas);
     }
 
-    private void construirIndice() {
+    private void construirIndice(List<Pagina> paginas) {
         for (Pagina pagina : paginas) {
             for (String registro : pagina.getRegistros()) {
                 int h = hash.aplicar(registro);
-                bucket.adicionar(h, pagina);
+                Bucket b = diretorio[h];
+
+                int tamanhoAntes = b.getRegistros().size() + contarEncadeados(b) * capacidadeBucket;
+                b.adicionar(registro);
+                int tamanhoDepois = b.getRegistros().size() + contarEncadeados(b) * capacidadeBucket;
+
+                if (tamanhoDepois == tamanhoAntes) {
+                    // registro já existia -> colisão
+                    colisoes++;
+                } else if (tamanhoDepois > capacidadeBucket && b.getOverflow() != null) {
+                    // houve overflow
+                    overflows++;
+                }
             }
         }
+    }
+
+    private int contarEncadeados(Bucket b) {
+        int count = 0;
+        Bucket atual = b.getOverflow();
+        while (atual != null) {
+            count++;
+            atual = atual.getOverflow();
+        }
+        return count;
     }
 
     // Busca com índice
     public String buscarComIndice(String chave) {
-        int acessosDisco = 0;
+        acessosDisco = 0;
         int h = hash.aplicar(chave);
-        List<Pagina> paginasPossiveis = bucket.buscar(h);
+        Bucket b = diretorio[h];
 
-        if (paginasPossiveis != null && !paginasPossiveis.isEmpty()) {
-            acessosDisco ++;
-            for (Pagina p : paginasPossiveis) {
-                if (p.getRegistros().contains(chave)) {
-                    return "Encontrado em " + p + "\nAcessos a disco: " + acessosDisco;
-                }
+        // percorre buckets encadeados
+        while (b != null) {
+            acessosDisco++;
+            if (b.buscar(chave)) {
+                return "Encontrado em bucket " + h + "\nAcessos a disco: " + acessosDisco;
             }
+            b = b.getOverflow();
         }
+
         return "Não encontrado!\nAcessos a disco: " + acessosDisco;
     }
 
-    // Table Scan
-    public String buscarComTableScan(String chave) {
+    // Table Scan (varre todas as páginas originais)
+    public String buscarComTableScan(String chave, List<Pagina> paginas) {
         acessosDisco = 0;
         for (Pagina p : paginas) {
             acessosDisco++;
@@ -54,7 +84,11 @@ class IndiceHashEstatico {
         return "Não encontrado!\nPáginas lidas: " + acessosDisco;
     }
 
-    public Bucket getBucket() {
-        return bucket;
+    public int getColisoes() {
+        return colisoes;
+    }
+
+    public int getOverflows() {
+        return overflows;
     }
 }

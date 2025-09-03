@@ -1,56 +1,51 @@
 package com.example.av1_hashestatico;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 class Bucket {
-    private List<Pagina>[] entradas; // Array de listas de páginas
-    private int capacidade; // FR (máximo de páginas por bucket)
-    private int colisoes;
-    private int overflows;
-    private int tamanhoArray; // Tamanho do array de entradas
+    private List<String> registros;   // registros armazenados nesse bucket
+    private int capacidade;           // FR (máximo de registros por bucket)
+    private Bucket overflow;          // ponteiro para bucket de overflow
 
-    @SuppressWarnings("unchecked")
-    public Bucket(int capacidade, int tamanhoArray) {
+    public Bucket(int capacidade) {
         this.capacidade = capacidade;
-        this.tamanhoArray = tamanhoArray;
-        this.entradas = new List[tamanhoArray]; // Inicializa o array
-        for (int i = 0; i < tamanhoArray; i++) {
-            entradas[i] = new ArrayList<>(); // Inicializa cada lista
-        }
-        this.colisoes = 0;
-        this.overflows = 0;
+        this.registros = new ArrayList<>();
+        this.overflow = null;
     }
 
-    public void adicionar(int chaveHash, Pagina pagina) {
-        // Mapeia a chave hash para um índice do array
-        int indice = Math.abs(chaveHash) % tamanhoArray;
-        List<Pagina> lista = entradas[indice];
-
-        if (!lista.contains(pagina)) {
-            if (lista.size() < capacidade) {
-                lista.add(pagina);
-            } else {
-                // Overflow: excede a capacidade do bucket
-                overflows++;
-                lista.add(pagina); // Ainda guarda, mas conta overflow
-            }
+    // Insere um registro neste bucket (ou em overflow se precisar)
+    public void adicionar(String registro) {
+        if (registros.size() < capacidade) {
+            registros.add(registro);
         } else {
-            // Colisão: página já existe na lista
-            colisoes++;
+            if (overflow == null) {
+                overflow = new Bucket(capacidade);
+            }
+            overflow.adicionar(registro);
         }
     }
 
-    public List<Pagina> buscar(int chaveHash) {
-        // Mapeia a chave hash para um índice do array
-        int indice = Math.abs(chaveHash) % tamanhoArray;
-        return entradas[indice];
+    // Busca recursiva pelo registro (percorre encadeamento)
+    public boolean buscar(String chave) {
+        if (registros.contains(chave)) {
+            return true;
+        }
+        if (overflow != null) {
+            return overflow.buscar(chave);
+        }
+        return false;
     }
 
-    public int getColisoes() {
-        return colisoes;
+    public int contarOverflows() {
+        return overflow == null ? 0 : 1 + overflow.contarOverflows();
     }
 
-    public int getOverflows() {
-        return overflows;
+    public List<String> getRegistros() {
+        return registros;
+    }
+
+    public Bucket getOverflow() {
+        return overflow;
     }
 }
